@@ -1,112 +1,160 @@
+<?php
+session_start();
+require_once 'config/conexao.php';
+
+// Proteção de acesso (Encontro 3)
+if (!isset($_SESSION['logado']) || $_SESSION['logado'] !== true) {
+    header('Location: login.php');
+    exit;
+}
+
+// 1. BUSCA LEITORES NO BANCO (com suporte ao campo de busca)
+$busca = $_GET['busca'] ?? '';
+if (!empty($busca)) {
+    $sqlLeitores = "SELECT * FROM tb_leitores WHERE nome_completo LIKE ?";
+    $stmtLeitor = mysqli_prepare($conexao, $sqlLeitores);
+    $termo = "%" . $busca . "%";
+    mysqli_stmt_bind_param($stmtLeitor, "s", $termo);
+    mysqli_stmt_execute($stmtLeitor);
+    $listaLeitores = mysqli_stmt_get_result($stmtLeitor);
+} else {
+    $listaLeitores = mysqli_query($conexao, "SELECT * FROM tb_leitores ORDER BY id_leitor DESC");
+}
+
+// 2. BUSCA EMPRÉSTIMOS COM JOIN (Encontro 4)
+$filtroAtrasados = isset($_GET['filtro_atrasados']);
+$whereEmprestimo = $filtroAtrasados ? "WHERE e.status_emprestimo = 'Atrasado'" : "";
+
+$sqlEmprestimos = "SELECT 
+                    e.id_emprestimo,
+                    e.data_emprestimo,
+                    e.data_devolucao_prevista,
+                    e.status_emprestimo,
+                    l.nome_completo AS nome_leitor,
+                    l.foto_leitor,
+                    b.titulo AS titulo_livro,
+                    b.capa_livro
+                   FROM tb_emprestimos e
+                   INNER JOIN tb_leitores l ON e.id_leitor = l.id_leitor
+                   INNER JOIN tb_livros b ON e.id_livro = b.id_livro
+                   $whereEmprestimo
+                   ORDER BY e.id_emprestimo DESC";
+
+$listaEmprestimos = mysqli_query($conexao, $sqlEmprestimos);
+?>
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <title>BibliOS - Painel</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-    <a href="index.php" class="link-voltar">← Sair</a>
+    <a href="logout.php" class="link-voltar">← Sair</a>
 
     <h1 class="titulo-sistema">BibliOS</h1>
     <p class="subtitulo-sistema">Sistema de Gestão de Biblioteca</p>
 
-    <a href="leitores.html" class="menu-card">
-                <span class="icone-card">👨‍👩‍👧‍👦</span>
-                <span class="texto-card">leitores</span>
-            </a>
-    <a href="leitores.html" class="menu-card">
-                <span class="icone-card"></span>
-                <span class="texto-card">Emprestimos</span>
-            </a>
-    <a href="leitores.html" class="menu-card">
-                <span class="icone-card">📚</span>
-                <span class="texto-card">Acervo</span>
-            </a>
-<h3> Lista de Leitores</h3>
-<form>
+    <?php if (isset($_GET['msg']) && $_GET['msg'] == 'excluido'): ?>
+        <p style="color: #2E7D32; font-weight: bold; text-align: center; margin: 15px 0;">Empréstimo excluído com sucesso!</p>
+    <?php elseif (isset($_GET['msg']) && $_GET['msg'] == 'editado'): ?>
+        <p style="color: #2E7D32; font-weight: bold; text-align: center; margin: 15px 0;">Empréstimo atualizado com sucesso!</p>
+    <?php endif; ?>
 
-<label for="busca">Buscar por nome:</label>
-<input type="text" id="busca" name="busca" placeholder="DIGITE O NOME">
-</form>
-<br><br>
+    <h3>Lista de Leitores</h3>
+    <form method="GET" action="index.php">
+        <label for="busca">Buscar por nome:</label>
+        <input type="text" id="busca" name="busca" value="<?= htmlspecialchars($busca) ?>" placeholder="DIGITE O NOME">
+        <button type="submit" style="width: auto; padding: 10px 15px;">Buscar</button>
+    </form>
+    <br><br>
 
-<table border="5">
-  <tr>
-    <th>Foto</th>
-    <th>Nome</th>
-    <th>E-mail</th>
-    <th>Telefone</th>
-    <th>Status</th>
-    <th>Resumo (Devolvidos | Em empréstimo | Atrasados)</th>
-  </tr>
-  <tr>
-    <td><img src="foto.jpg" alt="Foto" width="40"></td>
-    <td>João Silva</td>
-    <td>joao@email.com</td>
-    <td>(11) 98765-4321</td>
-    <td>Ativo</td>
-    <td>5 devolvidos | 2 em empréstimo | 0 atrasados</td>
-  </tr>
-</table>
-<br><br>
-<h3>Lista de Empréstimos</h3>
+    <table border="5">
+      <tr>
+        <th>Foto</th>
+        <th>Nome</th>
+        <th>E-mail</th>
+        <th>Telefone</th>
+        <th>Status</th>
+      </tr>
+      <?php if (mysqli_num_rows($listaLeitores) > 0): ?>
+        <?php foreach ($listaLeitores as $leitor): ?>
+          <tr>
+            <td><img src="<?= htmlspecialchars($leitor['foto_leitor'] ?: 'foto.jpg') ?>" alt="Foto" width="40" class="foto-perfil"></td>
+            <td><?= htmlspecialchars($leitor['nome_completo']) ?></td>
+            <td><?= htmlspecialchars($leitor['email']) ?></td>
+            <td><?= htmlspecialchars($leitor['telefone']) ?></td>
+            <td><?= htmlspecialchars($leitor['status_leitor']) ?></td>
+          </tr>
+        <?php endforeach; ?>
+      <?php else: ?>
+        <tr>
+          <td colspan="5" style="text-align: center;">Nenhum leitor cadastrado.</td>
+        </tr>
+      <?php endif; ?>
+    </table>
+    <br><br>
 
-<form class="filtro-simples">
-  <label for="filtro_atrasados">
-    <input type="checkbox" id="filtro_atrasados" name="filtro_atrasados"> 
-    Mostrar apenas atrasados
-  </label>
-</form>
+    <h3>Lista de Empréstimos</h3>
 
-<table>
-  <tr>
-    <th>Pessoa</th>
-    <th>Livro</th>
-    <th>Data de Saída</th>
-    <th>Data Prevista</th>
-    <th>Situação</th>
-  </tr>
-  <tr>
-    <td>
-      <div class="info-tabela">
-        <img src="foto.jpg" alt="Foto" width="40" class="foto-perfil"> 
-        João Silva
-      </div>
-    </td>
-    <td>
-      <div class="info-tabela">
-        <img src="capa.jpg" alt="Capa" width="30" class="capa-livro"> 
-        O Senhor dos Anéis
-      </div>
-    </td>
-    <td>10/10/2023</td>
-    <td>24/10/2023</td>
-    <td><span class="badge entregue">Entregue</span></td>
-  </tr>
-  <tr>
-    <td>
-      <div class="info-tabela">
-        <img src="foto2.jpg" alt="Foto" width="40" class="foto-perfil"> 
-        Maria Oliveira
-      </div>
-    </td>
-    <td>
-      <div class="info-tabela">
-        <img src="capa2.jpg" alt="Capa" width="30" class="capa-livro"> 
-        Casa assombrada
-      </div>
-    </td>
-    <td>01/10/2023</td>
-    <td>15/10/2023</td>
-    <td><span class="badge atrasado">Atrasado</span></td>
-  </tr>
-</table>
+    <form class="filtro-simples" method="GET" action="index.php">
+      <label for="filtro_atrasados">
+        <input type="checkbox" id="filtro_atrasados" name="filtro_atrasados" <?= $filtroAtrasados ? 'checked' : '' ?> onchange="this.form.submit()"> 
+        Mostrar apenas atrasados
+      </label>
+    </form>
 
-<br><br>
+    <table>
+      <tr>
+        <th>Pessoa</th>
+        <th>Livro</th>
+        <th>Data de Saída</th>
+        <th>Data Prevista</th>
+        <th>Situação</th>
+        <th>Ações</th>
+      </tr>
+      <?php if (mysqli_num_rows($listaEmprestimos) > 0): ?>
+        <?php foreach ($listaEmprestimos as $emp): ?>
+          <tr>
+            <td>
+              <div class="info-tabela">
+                <img src="<?= htmlspecialchars($emp['foto_leitor'] ?: 'foto.jpg') ?>" alt="Foto" width="40" class="foto-perfil"> 
+                <?= htmlspecialchars($emp['nome_leitor']) ?>
+              </div>
+            </td>
+            <td>
+              <div class="info-tabela">
+                <img src="<?= htmlspecialchars($emp['capa_livro'] ?: 'capa.jpg') ?>" alt="Capa" width="30" class="capa-livro"> 
+                <?= htmlspecialchars($emp['titulo_livro']) ?>
+              </div>
+            </td>
+            <td><?= date('d/m/Y', strtotime($emp['data_emprestimo'])) ?></td>
+            <td><?= date('d/m/Y', strtotime($emp['data_devolucao_prevista'])) ?></td>
+            <td>
+              <?php
+                $classeBadge = 'andamento';
+                if ($emp['status_emprestimo'] == 'Devolvido') $classeBadge = 'entregue';
+                if ($emp['status_emprestimo'] == 'Atrasado') $classeBadge = 'atrasado';
+              ?>
+              <span class="badge <?= $classeBadge ?>"><?= htmlspecialchars($emp['status_emprestimo']) ?></span>
+            </td>
+            <td>
+              <a href="emprestimo_editar.php?id=<?= $emp['id_emprestimo'] ?>" style="color: #E65100; font-weight: bold; text-decoration: none; margin-right: 10px;">Editar</a>
+              <a href="emprestimo_excluir.php?id=<?= $emp['id_emprestimo'] ?>" onclick="return confirm('Tem certeza que deseja excluir este empréstimo?');" style="color: #C62828; font-weight: bold; text-decoration: none;">Excluir</a>
+            </td>
+          </tr>
+        <?php endforeach; ?>
+      <?php else: ?>
+        <tr>
+          <td colspan="6" style="text-align: center;">Nenhum empréstimo cadastrado.</td>
+        </tr>
+      <?php endif; ?>
+    </table>
 
+    <br><br>
+
+    <footer>
+        <a href="quem-somos.html">Quem somos nós</a>
+    </footer>
 </body>
-<footer>
-    <a href="quem-somos.html">Quem somos nós</a>
-</footer>
 </html>

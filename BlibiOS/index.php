@@ -10,7 +10,7 @@ if (!isset($_SESSION['logado']) || $_SESSION['logado'] !== true) {
 <head>
     <meta charset="UTF-8">
     <title>BibliOS - Painel Inicial</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="CSS/style.css">
 </head>
 <body>
 
@@ -18,11 +18,8 @@ if (!isset($_SESSION['logado']) || $_SESSION['logado'] !== true) {
         
         <h1 class="titulo-sistema">BibliOS</h1>
         <p class="subtitulo-sistema">Painel de Gestão da Biblioteca</p>
-
       
         <div class="dashboard-grid">
-            
-            
             <a href="cadastro-livros.html" class="menu-card">
                 <span class="icone-card">📚</span>
                 <span class="texto-card">Livros</span>

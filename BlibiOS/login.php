@@ -27,7 +27,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <head>
     <meta charset="UTF-8">
     <title>BibliOS - Entrar</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
@@ -51,6 +51,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             </div>
 
             <button type="submit" class="botao-salvar">Entrar no Sistema</button>
+
+            <p style="text-align:center; margin-top:20px;">
+          Não tem uma conta?
+          <a href="login.html" id="showRegister">Cadastre-se</a>
+        </p>
+
+        <p class="login-demo">
+          Acesso para demonstração:<br>
+          <strong>admin@biblios.com</strong> · <strong>123456</strong>
+        </p>
         </form>
     </div>
 
